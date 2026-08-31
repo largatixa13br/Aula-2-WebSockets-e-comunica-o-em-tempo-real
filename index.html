@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="style.css">
+
+    <title>Chat em Tempo Real</title>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="chat">
+
+            <div class="cabecalho">
+                <h1>💬 Chat em Tempo Real</h1>
+                <p>Converse com outros usuários</p>
+
+                <div id="status" class="status desconectado">
+                    🔴 Desconectado
+                </div>
+            </div>
+
+            <div class="dados-usuario">
+
+                <label for="name">Seu nome:</label>
+
+                <input
+                    type="text"
+                    id="name"
+                    placeholder="Digite seu nome"
+                    maxlength="30"
+                >
+
+            </div>
+
+            <div id="messages" class="messages">
+
+                <div class="mensagem-sistema">
+                    Conectando ao servidor...
+                </div>
+
+            </div>
+
+            <div class="area-envio">
+
+                <input
+                    type="text"
+                    id="message"
+                    placeholder="Digite sua mensagem..."
+                    maxlength="200"
+                    disabled
+                >
+
+                <button id="sendButton" disabled>
+                    Enviar
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        // Conecta ao servidor WebSocket
+        const ws = new WebSocket('ws://localhost:8081');
+
+        // Elementos da página
+        const nameInput = document.getElementById('name');
+        const messageInput = document.getElementById('message');
+        const sendButton = document.getElementById('sendButton');
+        const messagesDiv = document.getElementById('messages');
+        const statusDiv = document.getElementById('status');
+
+        // Quando a conexão for estabelecida
+        ws.onopen = () => {
+
+            console.log('Conexão WebSocket estabelecida.');
+
+            statusDiv.textContent = '🟢 Conectado';
+            statusDiv.className = 'status conectado';
+
+            messageInput.disabled = false;
+            sendButton.disabled = false;
+
+            adicionarMensagemSistema(
+                'Você está conectado ao chat!'
+            );
+        };
+
+        // Quando receber uma mensagem do servidor
+        ws.onmessage = (event) => {
+
+            try {
+
+                const dados = JSON.parse(event.data);
+
+                if (dados.tipo === 'mensagem') {
+
+                    adicionarMensagem(
+                        dados.nome,
+                        dados.mensagem
+                    );
+
+                } else if (dados.tipo === 'sistema') {
+
+                    adicionarMensagemSistema(
+                        dados.mensagem
+                    );
+
+                }
+
+            } catch (erro) {
+
+                console.error(
+                    'Erro ao receber mensagem:',
+                    erro
+                );
+
+            }
+        };
+
+        // Quando ocorrer um erro
+        ws.onerror = (erro) => {
+
+            console.error(
+                'Erro no WebSocket:',
+                erro
+            );
+
+            statusDiv.textContent = '⚠️ Erro na conexão';
+            statusDiv.className = 'status erro';
+
+        };
+
+        // Quando o usuário perder a conexão
+        ws.onclose = () => {
+
+            console.log(
+                'Conexão WebSocket fechada.'
+            );
+
+            statusDiv.textContent = '🔴 Desconectado';
+            statusDiv.className = 'status desconectado';
+
+            messageInput.disabled = true;
+            sendButton.disabled = true;
+
+            adicionarMensagemSistema(
+                'Você foi desconectado do servidor.'
+            );
+        };
+
+        // Função para enviar mensagem
+        function enviarMensagem() {
+
+            const nome = nameInput.value.trim();
+            const mensagem = messageInput.value.trim();
+
+            // Verifica se o nome foi preenchido
+            if (nome === '') {
+
+                alert(
+                    'Digite seu nome antes de enviar uma mensagem.'
+                );
+
+                nameInput.focus();
+
+                return;
+            }
+
+            // Verifica se a mensagem foi preenchida
+            if (mensagem === '') {
+
+                alert(
+                    'Digite uma mensagem.'
+                );
+
+                messageInput.focus();
+
+                return;
+            }
+
+            // Verifica se o WebSocket está conectado
+            if (ws.readyState !== WebSocket.OPEN) {
+
+                alert(
+                    'Você não está conectado ao servidor.'
+                );
+
+                return;
+            }
+
+            // Cria o objeto da mensagem
+            const dados = {
+                nome: nome,
+                mensagem: mensagem
+            };
+
+            // Envia a mensagem para o servidor
+            ws.send(JSON.stringify(dados));
+
+            // Limpa o campo de mensagem
+            messageInput.value = '';
+
+            // Coloca o cursor novamente no campo
+            messageInput.focus();
+        }
+
+        // Adiciona uma mensagem de usuário na tela
+        function adicionarMensagem(nome, mensagem) {
+
+            const div = document.createElement('div');
+
+            div.className = 'mensagem';
+
+            const nomeElemento = document.createElement('strong');
+
+            nomeElemento.textContent = nome + ':';
+
+            const mensagemElemento = document.createElement('span');
+
+            mensagemElemento.textContent = mensagem;
+
+            div.appendChild(nomeElemento);
+            div.appendChild(mensagemElemento);
+
+            messagesDiv.appendChild(div);
+
+            // Rola automaticamente para a última mensagem
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Adiciona mensagens do sistema
+        function adicionarMensagemSistema(mensagem) {
+
+            const div = document.createElement('div');
+
+            div.className = 'mensagem-sistema';
+
+            div.textContent = mensagem;
+
+            messagesDiv.appendChild(div);
+
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        // Clique no botão Enviar
+        sendButton.addEventListener(
+            'click',
+            enviarMensagem
+        );
+
+        // Permite enviar apertando Enter
+        messageInput.addEventListener(
+            'keydown',
+            (event) => {
+
+                if (event.key === 'Enter') {
+
+                    enviarMensagem();
+
+                }
+
+            }
+        );
+
+        // Também permite apertar Enter no nome
+        nameInput.addEventListener(
+            'keydown',
+            (event) => {
+
+                if (
+                    event.key === 'Enter' &&
+                    !messageInput.disabled
+                ) {
+
+                    messageInput.focus();
+
+                }
+
+            }
+        );
+
+    </script>
+
+</body>
+
+</html>

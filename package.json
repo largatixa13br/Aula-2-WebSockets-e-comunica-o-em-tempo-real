@@ -1,0 +1,12 @@
+{
+    "name": "chat-app",
+    "version": "1.0.0",
+    "description": "Aplicativo de chat em tempo real utilizando WebSockets",
+    "main": "server.js",
+    "scripts": {
+        "start": "node server.js"
+    },
+    "dependencies": {
+        "ws": "^8.21.3"
+    }
+}
